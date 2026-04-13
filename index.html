@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Behavioral Coach AI — usemoney.ai</title>
+  <meta name="description"
+    content="AI-powered behavioral coach to reduce panic selling and emotional bias in investing." />
+  <link rel="stylesheet" href="/static/style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+</head>
+
+<body>
+
+  <header class="header">
+    <div class="header__badge">🧠 usemoney.ai</div>
+    <h1 class="header__title">Behavioral Coach AI</h1>
+    <p class="header__sub">Don't let emotions drive your trades. Get calm, data-driven coaching before you sell.</p>
+  </header>
+
+  <main class="container">
+    <div class="coach-card" id="coachCard">
+      <h2 class="coach-card__title">📋 Describe Your Trade</h2>
+
+      <form id="tradeForm" class="form">
+        <div class="form__row">
+          <div class="form__group">
+            <label for="action">Action</label>
+            <select id="action" name="action">
+              <option value="sell">Sell</option>
+              <option value="buy">Buy</option>
+            </select>
+          </div>
+          <div class="form__group">
+            <label for="ticker">Ticker / Stock</label>
+            <input type="text" id="ticker" name="ticker" placeholder="e.g. RELIANCE" required />
+          </div>
+        </div>
+
+        <div class="form__row">
+          <div class="form__group">
+            <label for="holdingDays">Days Held</label>
+            <input type="number" id="holdingDays" name="holdingDays" value="5" min="0" />
+          </div>
+          <div class="form__group">
+            <label for="lossPct">Unrealized P&L (%)</label>
+            <input type="number" id="lossPct" name="lossPct" value="-8" step="0.1" />
+          </div>
+        </div>
+
+        <div class="form__group form__group--full">
+          <label for="reason">Why are you making this trade?</label>
+          <textarea id="reason" name="reason" rows="3"
+            placeholder="e.g. Market is crashing and I'm scared of losing more..."></textarea>
+        </div>
+
+        <button type="submit" class="btn" id="submitBtn">🧠 Get Coaching</button>
+      </form>
+
+      <!-- Result -->
+      <div class="result" id="result" style="display:none;">
+        <div class="result__header">
+          <span class="result__badge" id="biasLevel">—</span>
+          <span class="result__ticker" id="resultTicker">—</span>
+        </div>
+
+        <div class="result__signals" id="signalsList"></div>
+
+        <div class="result__coaching" id="coachingMsg"></div>
+
+        <div class="result__meta">
+          <span>Sentiment: <strong id="sentimentVal">—</strong></span>
+          <span>Holding Risk: <strong id="holdingRiskVal">—</strong></span>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    Built with 💙 by <a href="https://usemoney.ai">usemoney.ai</a>
+  </footer>
+
+  <script>
+    const form = document.getElementById('tradeForm');
+    const resultDiv = document.getElementById('result');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('submitBtn');
+      btn.textContent = '⏳ Analyzing...';
+      btn.disabled = true;
+
+      const payload = {
+        action: document.getElementById('action').value,
+        ticker: document.getElementById('ticker').value,
+        reason: document.getElementById('reason').value,
+        holding_days: parseInt(document.getElementById('holdingDays').value) || 0,
+        loss_pct: parseFloat(document.getElementById('lossPct').value) || 0,
+      };
+
+      try {
+        const res = await fetch('/coach', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        showResult(data);
+      } catch (err) {
+        alert('Error: ' + err.message);
+      } finally {
+        btn.textContent = '🧠 Get Coaching';
+        btn.disabled = false;
+      }
+    });
+
+    function showResult(data) {
+      const a = data.analysis;
+      resultDiv.style.display = 'block';
+
+      // Bias badge
+      const badge = document.getElementById('biasLevel');
+      badge.textContent = a.bias_level.toUpperCase() + ' BIAS';
+      badge.className = 'result__badge result__badge--' + a.bias_level;
+
+      document.getElementById('resultTicker').textContent = a.ticker;
+      document.getElementById('sentimentVal').textContent = (a.sentiment_score * 100).toFixed(0) + '%';
+      document.getElementById('holdingRiskVal').textContent = a.holding_risk.replace('_', ' ');
+
+      // Signals
+      const list = document.getElementById('signalsList');
+      list.innerHTML = '';
+      if (a.risk_signals.length === 0) {
+        list.innerHTML = '<span class="signal signal--ok">✅ No risk signals</span>';
+      } else {
+        a.risk_signals.forEach(s => {
+          const el = document.createElement('span');
+          el.className = 'signal signal--warn';
+          el.textContent = '⚠️ ' + s.replace(/_/g, ' ');
+          list.appendChild(el);
+        });
+      }
+
+      // Coaching
+      document.getElementById('coachingMsg').textContent = data.coaching;
+
+      // Scroll to result
+      resultDiv.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  </script>
+</body>
+
+</html>
